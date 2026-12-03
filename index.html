@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#08130f" />
+    <meta name="description" content="Подготовка видео для статуса WhatsApp. Локальная обработка прямо в браузере — без аккаунта и загрузки видео на сервер." />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>MyStatus HD — видео для статуса</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="MyStatus HD — главная">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M8.25 9.5A3.25 3.25 0 0 1 11.5 6.25h9A3.25 3.25 0 0 1 23.75 9.5v13A3.25 3.25 0 0 1 20.5 25.75h-9A3.25 3.25 0 0 1 8.25 22.5v-13Z" stroke="currentColor" stroke-width="2"/><path d="m14 12 6 4-6 4v-8Z" fill="currentColor"/></svg>
+          </span>
+          <span class="brand-name">MyStatus<span>HD</span></span>
+        </a>
+        <div class="topbar-right">
+          <span class="privacy-pill"><span class="privacy-dot"></span>Обработка на устройстве</span>
+          <button class="icon-button install-button" id="installButton" type="button" aria-label="Установить приложение" title="Установить приложение" hidden>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-shell">
+        <section class="intro" aria-labelledby="pageTitle">
+          <div class="eyebrow"><span class="eyebrow-line"></span>БЕСПЛАТНЫЙ ИНСТРУМЕНТ ДЛЯ ВИДЕО</div>
+          <h1 id="pageTitle">Твой статус.<br /><span>В лучшем качестве.</span></h1>
+          <p class="intro-copy">Подготовь видео к публикации в WhatsApp: управляемый размер, H.264, звук AAC и разделение на части. Без аккаунта и загрузки исходника на сервер.</p>
+          <div class="trust-row">
+            <span><svg viewBox="0 0 20 20" fill="none"><path d="m5 10 3.2 3.2L15.5 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.2"/></svg>Файлы остаются у тебя</span>
+            <span><svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16 5v4.6c0 3.5-2.4 6.3-6 7.9-3.6-1.6-6-4.4-6-7.9V5l6-2.5Z" stroke="currentColor" stroke-width="1.3"/><path d="m7.2 9.8 1.8 1.8 3.8-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Без регистрации</span>
+            <span><svg viewBox="0 0 20 20" fill="none"><path d="M4 5.5h12M4 10h12M4 14.5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m13.5 13.5 2 2 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Настройки под статус</span>
+          </div>
+        </section>
+
+        <section class="workspace" aria-label="Подготовка видео">
+          <div class="workspace-main">
+            <section class="panel upload-panel" aria-labelledby="uploadTitle">
+              <div class="panel-heading">
+                <div>
+                  <div class="step-label"><span>01</span> ИСХОДНОЕ ВИДЕО</div>
+                  <h2 id="uploadTitle">Выбери ролик</h2>
+                </div>
+                <span class="format-badge">MP4 · MOV · 3GP · WEBM</span>
+              </div>
+
+              <input id="fileInput" class="visually-hidden" type="file" accept="video/*,.mp4,.mov,.m4v,.3gp,.webm,.mkv" />
+              <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Выбрать видеофайл">
+                <div class="drop-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 21V7m0 0-5 5m5-5 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 19.5v4A2.5 2.5 0 0 0 9 26h14a2.5 2.5 0 0 0 2.5-2.5v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+                <div class="drop-title">Перетащи видео сюда</div>
+                <div class="drop-subtitle">или <span>выбери файл на устройстве</span></div>
+                <div class="drop-limit">Один файл · рекомендуем до 250 МБ</div>
+              </div>
+
+              <div class="selected-video" id="selectedVideo" hidden>
+                <div class="video-preview-wrap">
+                  <video id="sourcePreview" class="video-preview" controls playsinline preload="metadata"></video>
+                  <span class="preview-tag"><span></span>ОРИГИНАЛ</span>
+                </div>
+                <div class="video-file-info">
+                  <div class="file-info-copy">
+                    <div class="file-name" id="fileName">video.mp4</div>
+                    <div class="file-meta" id="fileMeta">—</div>
+                  </div>
+                  <button class="text-button" id="removeFileButton" type="button">Удалить <span aria-hidden="true">×</span></button>
+                </div>
+                <button class="change-file-button" id="changeFileButton" type="button">Выбрать другое видео</button>
+              </div>
+            </section>
+
+            <section class="panel settings-panel" aria-labelledby="settingsTitle">
+              <div class="panel-heading settings-heading">
+                <div>
+                  <div class="step-label"><span>02</span> ПАРАМЕТРЫ ЭКСПОРТА</div>
+                  <h2 id="settingsTitle">Настрой экспорт</h2>
+                </div>
+                <span class="auto-badge"><span class="auto-sparkle">✦</span> Оптимальный профиль</span>
+              </div>
+
+              <div class="setting-group">
+                <div class="setting-title-row">
+                  <label class="setting-title">Целевой размер файла</label>
+                  <span class="setting-hint">На каждый готовый файл</span>
+                </div>
+                <div class="quality-options" role="radiogroup" aria-label="Целевой размер каждого файла">
+                  <label class="quality-option"><input type="radio" name="targetSize" value="10" /><span class="quality-card"><span class="quality-label">10 МБ</span><span class="quality-desc">Компактнее</span></span></label>
+                  <label class="quality-option"><input type="radio" name="targetSize" value="15" checked /><span class="quality-card"><span class="quality-label">15 МБ</span><span class="quality-desc">Баланс</span><span class="recommended-mark">СТАРТ</span></span></label>
+                  <label class="quality-option"><input type="radio" name="targetSize" value="20" /><span class="quality-card"><span class="quality-label">20 МБ</span><span class="quality-desc">Больше данных</span></span></label>
+                </div>
+                <p class="setting-help">Это ориентир для кодирования, а не заявленный WhatsApp лимит. Реальный размер может немного отличаться.</p>
+              </div>
+
+              <div class="settings-divider"></div>
+
+              <div class="setting-grid">
+                <div class="setting-group">
+                  <label class="setting-title" for="resolutionSelect">Максимальная сторона</label>
+                  <div class="select-wrap"><select id="resolutionSelect"><option value="1920">До 1920 px · Full HD</option><option value="1280" selected>До 1280 px · HD</option><option value="854">До 854 px · SD</option></select><svg viewBox="0 0 20 20" fill="none"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                  <p class="setting-help">Маленькое видео не увеличиваем — сохраняем детали.</p>
+                </div>
+                <div class="setting-group">
+                  <label class="setting-title" for="fpsSelect">Частота кадров</label>
+                  <div class="select-wrap"><select id="fpsSelect"><option value="30" selected>30 кадров/с</option><option value="25">25 кадров/с</option><option value="24">24 кадра/с</option></select><svg viewBox="0 0 20 20" fill="none"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                  <p class="setting-help">Единая частота для стабильного MP4.</p>
+                </div>
+              </div>
+
+              <div class="settings-divider"></div>
+
+              <div class="setting-grid split-grid">
+                <div class="setting-group">
+                  <label class="setting-title" for="segmentSelect">Длина одной части</label>
+                  <div class="select-wrap"><select id="segmentSelect"><option value="90">До 90 секунд</option><option value="60">До 60 секунд</option><option value="30" selected>До 30 секунд</option><option value="0">Не разделять</option></select><svg viewBox="0 0 20 20" fill="none"><path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                  <p class="setting-help">Короткие части получают больший битрейт при том же размере. 90 секунд — текущий максимум по справке WhatsApp.</p>
+                </div>
+                <div class="setting-group codec-note">
+                  <span class="setting-title">Формат файла</span>
+                  <div class="codec-pills"><span>MP4</span><span>H.264</span><span>AAC</span></div>
+                </div>
+              </div>
+
+              <div class="privacy-note">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5 16 5v4.6c0 3.5-2.4 6.3-6 7.9-3.6-1.6-6-4.4-6-7.9V5l6-2.5Z" stroke="currentColor" stroke-width="1.3"/><path d="m7.2 9.8 1.8 1.8 3.8-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span><strong>Локальная обработка.</strong> Видео не отправляется на наш сервер. При первом запуске скачивается движок FFmpeg (~30 МБ).</span>
+              </div>
+
+              <button class="primary-button" id="processButton" type="button" disabled>
+                <span class="button-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                <span>Подготовить видео</span>
+                <span class="button-arrow">→</span>
+              </button>
+              <p class="button-footnote">Исходный файл не изменяется. Рядом появится отдельная готовая копия.</p>
+            </section>
+
+            <section class="panel progress-panel" id="progressPanel" aria-live="polite" hidden>
+              <div class="progress-topline">
+                <div><div class="step-label"><span>03</span> ОБРАБОТКА</div><h2 id="progressTitle">Готовим видео</h2></div>
+                <span class="progress-percent" id="progressPercent">0%</span>
+              </div>
+              <p class="progress-message" id="progressMessage">Подготавливаем обработчик...</p>
+              <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+              <div class="progress-bottom"><span id="progressDetail">Не закрывай вкладку</span><span class="processing-badge"><span></span>На устройстве</span></div>
+              <button class="cancel-button" id="cancelButton" type="button">Отменить обработку</button>
+            </section>
+
+            <section class="panel results-panel" id="resultsPanel" hidden aria-labelledby="resultsTitle">
+              <div class="results-header">
+                <div><div class="step-label"><span>04</span> ГОТОВО К ПУБЛИКАЦИИ</div><h2 id="resultsTitle">Твои видеофайлы</h2></div>
+                <span class="success-badge"><svg viewBox="0 0 16 16" fill="none"><path d="m3.5 8 3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Готово</span>
+              </div>
+              <p class="results-copy" id="resultsCopy">Видео подготовлено. Сохрани файл или отправь его через меню «Поделиться».</p>
+              <div class="result-list" id="resultList"></div>
+              <div class="results-tip"><span class="tip-icon">✦</span><span>При публикации WhatsApp может повторно сжать видео. Подготовка помогает привести файл к совместимому формату, но не отключает сжатие на стороне WhatsApp.</span></div>
+              <button class="secondary-button" id="newVideoButton" type="button"><span>＋</span> Подготовить другое видео</button>
+            </section>
+          </div>
+
+          <aside class="workspace-aside">
+            <section class="aside-card quality-card-aside">
+              <div class="aside-icon-ring"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2 14.4 8l5.3.8-3.8 3.7.9 5.3-4.8-2.5-4.8 2.5.9-5.3-3.8-3.7L9.6 8 12 3.2Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg></div>
+              <div class="aside-kicker">ПРОФИЛЬ MY STATUS</div>
+              <h3>Сохраняем исходник, а не добавляем искусственную резкость</h3>
+              <p>Рассчитываем средний битрейт под выбранный размер, используем двухпроходное кодирование и не увеличиваем маленькие ролики.</p>
+              <div class="spec-list"><div><span>Видео</span><strong>H.264</strong></div><div><span>Звук</span><strong>AAC</strong></div><div><span>Контейнер</span><strong>MP4</strong></div><div><span>Частота кадров</span><strong>30 FPS</strong></div><div><span>Размер</span><strong>По выбору</strong></div></div>
+            </section>
+
+            <section class="aside-card how-card">
+              <div class="aside-kicker">КАК ЭТО РАБОТАЕТ</div>
+              <div class="how-step"><span class="how-number">1</span><div><strong>Выбираешь исходник</strong><p>Оригинал остаётся нетронутым.</p></div></div>
+              <div class="how-step"><span class="how-number">2</span><div><strong>Настраиваешь параметры</strong><p>Качество, размер и длина частей.</p></div></div>
+              <div class="how-step"><span class="how-number">3</span><div><strong>Сохраняешь и публикуешь</strong><p>Отправляешь готовый MP4 в WhatsApp.</p></div></div>
+            </section>
+          </aside>
+        </section>
+
+        <section class="faq-strip">
+          <div class="faq-icon">i</div>
+          <p><strong>Важно знать:</strong> WhatsApp может сжимать видео при публикации статуса. Никакая настройка экспорта не гарантирует сохранение исходного качества после загрузки. Мы делаем файл максимально совместимым и избегаем лишнего ухудшения до отправки.</p>
+        </section>
+      </main>
+
+      <footer class="footer"><span>MyStatus HD <span class="footer-dot">·</span> 0.2.0</span><span>Сделано с заботой о качестве <span class="footer-heart">✦</span></span></footer>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
