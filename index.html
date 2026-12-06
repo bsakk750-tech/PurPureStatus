@@ -21,7 +21,7 @@ progress{width:100%;height:10px;margin-top:10px}#st{font-size:13px;color:var(--m
 a.b{display:block;text-align:center;padding:10px;border:1px solid #8696a066;border-radius:10px;color:var(--fg);text-decoration:none}
 small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 </style></head><body>
-<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v8</b></p>
+<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v9</b></p>
 
 <div class="c"><input type="file" id="f" accept="video/*,image/*"></div>
 
@@ -43,11 +43,11 @@ small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 <small>Нажмите «Отправить» → WhatsApp → «Мой статус». WhatsApp сам пересжимает контент, поэтому результат зависит от качества исходника. Сервис не связан с WhatsApp/Meta.</small>
 
 <script>
-const $=i=>document.getElementById(i),pv=$('pv'),pc=pv.getContext('2d'),FPS=30,MBPS=6;
+const $=i=>document.getElementById(i),pv=$('pv'),pc=pv.getContext('2d'),FPS=30,MBPS=10;
 let media,isImg,file,busy=false;
 
 function draw(c,W,H,src,sw,sh,text,rot=0){
-  c.fillStyle='#000';c.fillRect(0,0,W,H);
+  c.fillStyle='#000';c.fillRect(0,0,W,H);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
   const q=rot%180,f=Math.min(W/(q?sh:sw),H/(q?sw:sh));
   c.save();c.translate(W/2,H/2);c.rotate(rot*Math.PI/180);c.drawImage(src,-sw*f/2,-sh*f/2,sw*f,sh*f);c.restore();
   if(!text)return;
@@ -157,7 +157,7 @@ async function encodePart(t0,t1,name,A,done,total,mode){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const target=new Mp4Muxer.ArrayBufferTarget();
   const mx=new Mp4Muxer.Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:'avc',width:W,height:H},...(A&&{audio:{codec:'aac',numberOfChannels:A.ch,sampleRate:A.sr}})});
-  const cfg={width:W,height:H,bitrate:MBPS*1e6,framerate:FPS,avc:{format:'avc'}};let ok;
+  const cfg={width:W,height:H,bitrate:MBPS*1e6,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}};let ok;
   for(const cd of ['avc1.42E028','avc1.4d0028','avc1.640028'])if((await VideoEncoder.isConfigSupported({...cfg,codec:cd})).supported){ok=cd;break}
   if(!ok)throw Error('H.264 не поддерживается этим браузером');
   const S={ch:0,by:0,lum:0,err:''};
