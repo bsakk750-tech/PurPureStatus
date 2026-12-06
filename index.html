@@ -86,7 +86,13 @@ $('s').oninput=()=>{if(+$('s').value>$('e').value-.5)$('s').value=Math.max(0,$('
 $('e').oninput=()=>{if(+$('e').value<+$('s').value+.5)$('e').value=Math.min($('e').max,+$('s').value+.5);lbl();refresh(+$('e').value)};
 $('tx').oninput=()=>refresh();
 
-async function decodeAudio(f){try{return await new AudioContext().decodeAudioData(await f.arrayBuffer())}catch{return null}}
+let NA='';
+async function decodeAudio(f){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext,buf=await f.arrayBuffer();
+    return await new Promise((ok,no)=>new AC().decodeAudioData(buf,ok,no));
+  }catch(x){NA=' (без звука: '+(x&&x.message||'не удалось прочитать')+')';return null}
+}
 
 async function encodePart(t0,t1,name,src,done,total,mode){
   const W=1080,H=1920,dur=t1-t0,text=$('tx').value;
@@ -94,10 +100,10 @@ async function encodePart(t0,t1,name,src,done,total,mode){
   const ac=src?Math.min(2,src.numberOfChannels):0,target=new Mp4Muxer.ArrayBufferTarget();
   const mx=new Mp4Muxer.Muxer({target,fastStart:'in-memory',video:{codec:'avc',width:W,height:H},...(src&&{audio:{codec:'aac',numberOfChannels:ac,sampleRate:src.sampleRate}})});
   const cfg={width:W,height:H,bitrate:MBPS*1e6,framerate:FPS,avc:{format:'avc'}};let ok;
-  for(const cd of ['avc1.640028','avc1.4d0028','avc1.42E028'])if((await VideoEncoder.isConfigSupported({...cfg,codec:cd})).supported){ok=cd;break}
+  for(const cd of ['avc1.42E028','avc1.4d0028','avc1.640028'])if((await VideoEncoder.isConfigSupported({...cfg,codec:cd})).supported){ok=cd;break}
   if(!ok)throw Error('H.264 не поддерживается этим браузером');
   const S={ch:0,by:0,lum:0,err:''};
-  const ve=new VideoEncoder({output:(ch,m)=>{S.ch++;S.by+=ch.byteLength;mx.addVideoChunk(ch,m)},error:e=>{S.err=String(e)}});
+  const ve=new VideoEncoder({output:(ch,m)=>{S.ch++;S.by+=ch.byteLength;try{mx.addVideoChunk(ch,m)}catch(x){S.err=S.err||'mux: '+x.message}},error:e=>{S.err=String(e)}});
   ve.configure({...cfg,codec:ok});
 
   let frames=0;const need=Math.round(dur*FPS);
@@ -138,7 +144,7 @@ async function encodePart(t0,t1,name,src,done,total,mode){
   await ve.flush();
 
   if(src){
-    const ae=new AudioEncoder({output:(ch,m)=>mx.addAudioChunk(ch,m),error:e=>{throw e}});
+    const ae=new AudioEncoder({output:(ch,m)=>{try{mx.addAudioChunk(ch,m)}catch(x){S.err=S.err||'mux-audio: '+x.message}},error:e=>{S.err=String(e)}});
     ae.configure({codec:'mp4a.40.2',sampleRate:src.sampleRate,numberOfChannels:ac,bitrate:128000});
     const sr=src.sampleRate,N=Math.round(dur*sr),off=Math.round(t0*sr),L=src.length,ch=[...Array(ac)].map((_,k)=>src.getChannelData(k));
     for(let p=0;p<N;p+=sr){
@@ -149,6 +155,7 @@ async function encodePart(t0,t1,name,src,done,total,mode){
     }
     await ae.flush();
   }
+  if(S.err)throw Error(S.err);
   mx.finalize();
   const F=new File([target.buffer],name,{type:'video/mp4'});
   F.dbg=`режим=${mode}, кадров=${frames}/${need}, видео-чанков=${S.ch}, видео-байт=${S.by}, макс.яркость=${S.lum}, звук=${src?'да':'нет'}, ошибка=${S.err||'нет'}`;
@@ -171,9 +178,9 @@ $('go').onclick=async()=>{
     else{
       const s=+$('s').value,e=+$('e').value,pl=+$('pl').value,np=Math.ceil((e-s)/pl-1e-6);
       $('st').textContent='Подготовка звука…';
-      const src=await decodeAudio(file);
+      NA='';const src=await decodeAudio(file);
       for(let i=0;i<np;i++){
-        $('st').textContent=`Фрагмент ${i+1} из ${np}…`;
+        $('st').textContent=`Фрагмент ${i+1} из ${np}…${NA}`;
         const t0=s+i*pl;
         const a=[t0,Math.min(e,t0+pl),`status_${i+1}.mp4`,src,i,np];
         let f;try{f=await encodePart(...a,'play')}catch(x){if(x.message!=='LOW')throw x;$('st').textContent=`Фрагмент ${i+1} из ${np} (надёжный режим, дольше)…`;f=await encodePart(...a,'seek')}
