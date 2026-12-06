@@ -72,7 +72,7 @@ $('f').onchange=async e=>{
   pv.width=360;pv.height=640;
   if(isImg){media=new Image();media.src=url;await media.decode();pv.height=Math.round(360*media.naturalHeight/media.naturalWidth)}
   else{
-    media=document.createElement('video');media.muted=true;media.playsInline=true;media.preload='auto';media.src=url;
+    media=document.createElement('video');media.muted=true;media.playsInline=true;media.preload='auto';media.src=url;media.style.cssText='position:fixed;right:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none';document.body.append(media);
     await new Promise(r=>{media.onloadedmetadata=r;media.onerror=()=>{alert('Не удалось открыть видео');r()}});
     $('s').max=$('e').max=media.duration;$('s').value=0;$('e').value=media.duration;lbl();
   }
@@ -85,7 +85,7 @@ $('tx').oninput=()=>refresh();
 
 async function decodeAudio(f){try{return await new AudioContext().decodeAudioData(await f.arrayBuffer())}catch{return null}}
 
-async function encodePart(t0,t1,name,src,done,total){
+async function encodePart(t0,t1,name,src,done,total,mode){
   const W=1080,H=1920,dur=t1-t0,text=$('tx').value;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const ac=src?Math.min(2,src.numberOfChannels):0,target=new Mp4Muxer.ArrayBufferTarget();
@@ -96,28 +96,40 @@ async function encodePart(t0,t1,name,src,done,total){
   const ve=new VideoEncoder({output:(ch,m)=>mx.addVideoChunk(ch,m),error:e=>{throw e}});
   ve.configure({...cfg,codec:ok});
 
-  // Быстрый путь: проигрываем видео на 2x и кодируем каждый показанный кадр
-  await seek(t0);media.playbackRate=2;
-  await new Promise(res=>{
-    let last=-1,lastKey=-9,dead=setTimeout(res,15000);
-    const fin=()=>{media.pause();res()};
-    const cb=(now,m)=>{
-      clearTimeout(dead);dead=setTimeout(fin,15000);
-      const t=m.mediaTime;
-      if(t>=t1-.001)return fin();
-      if(t>=t0-.001&&t>last){
-        last=t;draw(c,W,H,media,media.videoWidth,media.videoHeight,text);
-        const fr=new VideoFrame(cv,{timestamp:Math.round((t-t0)*1e6)});
-        const key=t-lastKey>=2;if(key)lastKey=t;
-        ve.encode(fr,{keyFrame:key});fr.close();
-        $('pg').value=(done+Math.min(1,(t-t0)/dur))/total;
-        if(ve.encodeQueueSize>8){media.pause();const w=()=>ve.encodeQueueSize>2?setTimeout(w,5):media.play();w()}
-      }
+  let frames=0;const need=Math.round(dur*FPS);
+  const push=(t,key)=>{
+    draw(c,W,H,media,media.videoWidth,media.videoHeight,text);
+    const fr=new VideoFrame(cv,{timestamp:Math.round((t-t0)*1e6)});
+    ve.encode(fr,{keyFrame:key});fr.close();frames++;
+    $('pg').value=(done+Math.min(1,(t-t0)/dur))/total;
+  };
+  if(mode==='seek'){
+    for(let i=0;i<need;i++){
+      await seek(t0+i/FPS);push(t0+i/FPS,i%60===0);
+      while(ve.encodeQueueSize>6)await new Promise(r=>setTimeout(r,5));
+    }
+  }else{
+    await seek(t0);media.playbackRate=2;
+    await new Promise(res=>{
+      let last=-1,lastKey=-9,dead=setTimeout(fin,8000);
+      function fin(){clearTimeout(dead);media.pause();res()}
+      const cb=(now,m)=>{
+        clearTimeout(dead);dead=setTimeout(fin,8000);
+        const t=m.mediaTime;
+        if(t>=t1-.001)return fin();
+        if(t>=t0-.001&&t>last){
+          last=t;const key=t-lastKey>=2;if(key)lastKey=t;push(t,key);
+          if(ve.encodeQueueSize>8){media.pause();const w=()=>ve.encodeQueueSize>2?setTimeout(w,5):media.play();w()}
+        }
+        media.requestVideoFrameCallback(cb);
+      };
+      media.onended=fin;
+      if(!media.requestVideoFrameCallback)return fin();
       media.requestVideoFrameCallback(cb);
-    };
-    media.onended=fin;media.requestVideoFrameCallback(cb);
-    media.play().catch(fin);
-  });
+      media.play().catch(fin);
+    });
+    if(frames<need*.6){try{ve.close()}catch{}throw Error('LOW')}
+  }
   await ve.flush();
 
   if(src){
@@ -156,7 +168,10 @@ $('go').onclick=async()=>{
       for(let i=0;i<np;i++){
         $('st').textContent=`Фрагмент ${i+1} из ${np}…`;
         const t0=s+i*pl;
-        files.push(await encodePart(t0,Math.min(e,t0+pl),`status_${i+1}.mp4`,src,i,np));
+        const a=[t0,Math.min(e,t0+pl),`status_${i+1}.mp4`,src,i,np];
+        let f;try{f=await encodePart(...a,'play')}catch(x){if(x.message!=='LOW')throw x;$('st').textContent=`Фрагмент ${i+1} из ${np} (надёжный режим, дольше)…`;f=await encodePart(...a,'seek')}
+        if(f.size<50000)throw Error('получился пустой файл');
+        files.push(f);
       }
     }
     show(files);
@@ -164,12 +179,12 @@ $('go').onclick=async()=>{
   busy=false;$('go').disabled=false;$('pg').hidden=true;$('st').textContent='';refresh();
 };
 
-const share=fs=>navigator.canShare&&navigator.canShare({files:fs})?navigator.share({files:fs}).catch(()=>{}):alert('Браузер не умеет отправлять файлы — скачайте и отправьте вручную.');
+const share=fs=>navigator.canShare&&navigator.canShare({files:fs})?navigator.share({files:fs}).catch(e=>{if(e.name!=='AbortError')alert('Не удалось отправить: '+e.message+'. Скачайте файл и отправьте из галереи.')}):alert('Браузер не умеет отправлять файлы — скачайте и отправьте вручную.');
 function show(files){
   const o=$('out');o.hidden=false;o.innerHTML='<b>Готово</b>';
   files.forEach(f=>{
     const d=document.createElement('div');d.className='f';const url=URL.createObjectURL(f);
-    d.innerHTML=`<span>${f.name} · ${(f.size/1048576).toFixed(1)} МБ</span><a class="b" href="${url}" download="${f.name}">Скачать</a>`;
+    d.innerHTML=`<span>${f.name} · ${f.size<1048576?Math.round(f.size/1024)+' КБ':(f.size/1048576).toFixed(1)+' МБ'}</span><a class="b" href="${url}" download="${f.name}">Скачать</a>`;
     const b=document.createElement('button');b.textContent='Отправить';b.onclick=()=>share([f]);d.append(b);o.append(d);
   });
   if(files.length>1){const b=document.createElement('button');b.className='g';b.textContent='Отправить все части';b.onclick=()=>share(files);o.append(b)}
