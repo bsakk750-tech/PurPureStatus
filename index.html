@@ -96,7 +96,8 @@ async function encodePart(t0,t1,name,src,done,total,mode){
   const cfg={width:W,height:H,bitrate:MBPS*1e6,framerate:FPS,avc:{format:'avc'}};let ok;
   for(const cd of ['avc1.640028','avc1.4d0028','avc1.42E028'])if((await VideoEncoder.isConfigSupported({...cfg,codec:cd})).supported){ok=cd;break}
   if(!ok)throw Error('H.264 не поддерживается этим браузером');
-  const ve=new VideoEncoder({output:(ch,m)=>mx.addVideoChunk(ch,m),error:e=>{throw e}});
+  const S={ch:0,by:0,lum:0,err:''};
+  const ve=new VideoEncoder({output:(ch,m)=>{S.ch++;S.by+=ch.byteLength;mx.addVideoChunk(ch,m)},error:e=>{S.err=String(e)}});
   ve.configure({...cfg,codec:ok});
 
   let frames=0;const need=Math.round(dur*FPS);
@@ -104,6 +105,7 @@ async function encodePart(t0,t1,name,src,done,total,mode){
     draw(c,W,H,media,media.videoWidth,media.videoHeight,text);
     const fr=new VideoFrame(cv,{timestamp:Math.round((t-t0)*1e6)});
     ve.encode(fr,{keyFrame:key});fr.close();frames++;
+    if(frames%30===1){const q=document.createElement('canvas').getContext('2d');q.canvas.width=q.canvas.height=8;q.drawImage(cv,0,0,8,8);const d=q.getImageData(0,0,8,8).data;let m=0;for(let i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);S.lum=Math.max(S.lum,m)}
     $('pg').value=(done+Math.min(1,(t-t0)/dur))/total;
   };
   if(mode==='seek'){
@@ -148,7 +150,9 @@ async function encodePart(t0,t1,name,src,done,total,mode){
     await ae.flush();
   }
   mx.finalize();
-  return new File([target.buffer],name,{type:'video/mp4'});
+  const F=new File([target.buffer],name,{type:'video/mp4'});
+  F.dbg=`режим=${mode}, кадров=${frames}/${need}, видео-чанков=${S.ch}, видео-байт=${S.by}, макс.яркость=${S.lum}, звук=${src?'да':'нет'}, ошибка=${S.err||'нет'}`;
+  return F;
 }
 
 async function encodePhoto(){
@@ -173,7 +177,7 @@ $('go').onclick=async()=>{
         const t0=s+i*pl;
         const a=[t0,Math.min(e,t0+pl),`status_${i+1}.mp4`,src,i,np];
         let f;try{f=await encodePart(...a,'play')}catch(x){if(x.message!=='LOW')throw x;$('st').textContent=`Фрагмент ${i+1} из ${np} (надёжный режим, дольше)…`;f=await encodePart(...a,'seek')}
-        if(f.size<50000)throw Error('получился пустой файл: кадры не декодируются (чёрное видео). Проверьте, видно ли картинку в превью');
+        if(f.size<50000)throw Error('пустой файл ('+f.size+' байт). Диагностика: '+f.dbg);
         files.push(f);
       }
     }
