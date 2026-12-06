@@ -21,12 +21,13 @@ progress{width:100%;height:10px;margin-top:10px}#st{font-size:13px;color:var(--m
 a.b{display:block;text-align:center;padding:10px;border:1px solid #8696a066;border-radius:10px;color:var(--fg);text-decoration:none}
 small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 </style></head><body>
-<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v10</b></p>
+<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v12</b></p>
 
 <div class="c"><input type="file" id="f" accept="video/*,image/*"></div>
 
 <div id="ed" hidden>
  <div class="c"><canvas id="pv"></canvas>
+  <small id="src"></small>
   <div id="vt">
    <label>Начало: <b id="sl">0</b> с</label><input type="range" id="s" min="0" step="0.1" value="0">
    <label>Конец: <b id="el">0</b> с</label><input type="range" id="e" min="0" step="0.1">
@@ -40,7 +41,7 @@ small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 </div>
 
 <div class="c" id="out" hidden style="margin-top:12px"></div>
-<small>Нажмите «Отправить» → WhatsApp → «Мой статус». WhatsApp сам пересжимает контент, поэтому результат зависит от качества исходника. Сервис не связан с WhatsApp/Meta.</small>
+<small><b>Как отправить, чтобы не терять качество:</b> нажмите «Отправить» → WhatsApp → свой чат («Вы» / «Сообщение себе»). В окне просмотра включите HD, если кнопка есть, и отправьте. Затем в чате нажмите на видео → «Переслать» → «Мой статус». Не отправляйте сразу в «Мой статус» и не пересохраняйте видео в галерею: WhatsApp сожмёт его заметно сильнее. Сервис не связан с WhatsApp/Meta.</small>
 
 <script>
 const $=i=>document.getElementById(i),pv=$('pv'),pc=pv.getContext('2d'),FPS=30,MBPS=10;
@@ -80,7 +81,7 @@ $('f').onchange=async e=>{
     await new Promise(r=>{media.onloadedmetadata=r;media.onerror=()=>{alert('Не удалось открыть видео');r()}});
     $('s').max=$('e').max=media.duration;$('s').value=0;$('e').value=media.duration;lbl();
   }
-  $('vt').hidden=isImg;$('pl').parentElement.hidden=false;$('ed').hidden=false;$('out').hidden=true;refresh();
+  $('src').textContent='';if(!isImg)probe(file).then(t=>$('src').textContent=t);$('vt').hidden=isImg;$('pl').parentElement.hidden=false;$('ed').hidden=false;$('out').hidden=true;refresh();
 };
 const lbl=()=>{$('sl').textContent=(+$('s').value).toFixed(1);$('el').textContent=(+$('e').value).toFixed(1)};
 $('s').oninput=()=>{if(+$('s').value>$('e').value-.5)$('s').value=Math.max(0,$('e').value-.5);lbl();refresh(+$('s').value)};
@@ -89,6 +90,14 @@ $('tx').oninput=()=>refresh();
 
 let NA='';
 // Звук: берём готовые AAC-кадры из файла (без декодирования — быстро и не ест память)
+async function probe(f){
+  try{
+    const mp=MP4Box.createFile();let info,pos=0,g=0;mp.onReady=i=>info=i;
+    while(!info&&g++<300&&pos<f.size){const b=await f.slice(pos,pos+(1<<20)).arrayBuffer();b.fileStart=pos;const n=mp.appendBuffer(b);pos=(n==null||n===pos)?pos+b.byteLength:n}
+    const t=info.videoTracks[0],d=t.duration/t.timescale;
+    return `Исходник: ${t.video.width}×${t.video.height}, ${(t.nb_samples/d).toFixed(1)} к/с, ${t.codec.split('.')[0]}, ${(f.size*8/d/1e6).toFixed(1)} Мбит/с, ${(f.size/1048576).toFixed(0)} МБ`;
+  }catch(x){return 'Исходник: не удалось прочитать параметры'}
+}
 async function extractAudio(f){
   try{
     const mp=MP4Box.createFile(),sm=[];let tr;
@@ -153,17 +162,20 @@ async function decodeRange(f,t0,t1,onFrame,busy){
 }
 
 async function encodePart(t0,t1,name,A,done,total,mode){
-  const W=1080,H=1920,dur=t1-t0,text=$('tx').value;
+  const W=720,H=1280,dur=t1-t0,text=$('tx').value;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const target=new Mp4Muxer.ArrayBufferTarget();
   const mx=new Mp4Muxer.Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:'avc',width:W,height:H},...(A&&{audio:{codec:'aac',numberOfChannels:A.ch,sampleRate:A.sr}})});
-  const vb=Math.max(1.5e6,Math.min(8e6,Math.round(15e6*8/dur-128e3)));
-  const cfg={width:W,height:H,bitrate:vb,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}};let ok;
-  for(const cd of ['avc1.42E028','avc1.4d0028','avc1.640028'])if((await VideoEncoder.isConfigSupported({...cfg,codec:cd})).supported){ok=cd;break}
+  const vb=Math.max(1.2e6,Math.min(5e6,Math.round(14.5e6*8/dur-128e3)));
+  const cfg={width:W,height:H,bitrate:vb,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}};let ok,X={};
+  // Только Baseline: Main/High на части версий Safari зависают
+  for(const cd of ['avc1.42E01F','avc1.42E028'])for(const ex of [{bitrateMode:'variable',hardwareAcceleration:'prefer-hardware'},{}]){
+    if(ok)break;try{if((await VideoEncoder.isConfigSupported({...cfg,...ex,codec:cd})).supported){ok=cd;X=ex}}catch{}
+  }
   if(!ok)throw Error('H.264 не поддерживается этим браузером');
   const S={ch:0,by:0,lum:0,err:''};
   const ve=new VideoEncoder({output:(ch,m)=>{S.ch++;S.by+=ch.byteLength;try{const u=new Uint8Array(ch.byteLength);ch.copyTo(u);mx.addVideoChunkRaw(u,ch.type,ch.timestamp,ch.duration||Math.round(1e6/FPS),m)}catch(x){S.err=S.err||'mux: '+x.message}},error:e=>{S.err=String(e)}});
-  ve.configure({...cfg,codec:ok});
+  ve.configure({...cfg,...X,codec:ok});
   let frames=0,lastK=-1,lastKey=-999;const need=Math.round(dur*FPS);
   const push=(src,sw,sh,rot,t,k)=>{
     draw(c,W,H,src,sw,sh,text,rot);
@@ -219,7 +231,7 @@ async function encodePart(t0,t1,name,A,done,total,mode){
   if(S.err)throw Error(S.err);
   mx.finalize();
   const F=new File([target.buffer],name,{type:'video/mp4'});
-  F.dur=dur;F.dbg=`режим=${mode}, кадров=${frames}/${need}, чанков=${S.ch}, байт=${S.by}, яркость=${S.lum}, звук=${A?'да':'нет'}`;
+  F.dur=dur;F.res=W+'×'+H;F.dbg=`режим=${mode}, кадров=${frames}/${need}, чанков=${S.ch}, байт=${S.by}, яркость=${S.lum}, звук=${A?'да':'нет'}`;
   return F;
 }
 
@@ -263,9 +275,10 @@ const share=fs=>navigator.canShare&&navigator.canShare({files:fs})?navigator.sha
 function show(files){
   const o=$('out');o.hidden=false;o.innerHTML='<b>Готово</b>';
   files.forEach(f=>{
-    const d=document.createElement('div');d.className='f';const url=URL.createObjectURL(f);
-    d.innerHTML=`<span>${f.name} · ${f.size<1048576?Math.round(f.size/1024)+' КБ':(f.size/1048576).toFixed(1)+' МБ'}${f.dur?' · '+(f.size*8/f.dur/1e6).toFixed(1)+' Мбит/с · 1080×1920 · 30 к/с':''}</span><a class="b" href="${url}" download="${f.name}">Скачать</a>`;
+    const d=document.createElement('div');d.className='f';d.style.flexWrap='wrap';const url=URL.createObjectURL(f);
+    d.innerHTML=`<span>${f.name} · ${f.size<1048576?Math.round(f.size/1024)+' КБ':(f.size/1048576).toFixed(1)+' МБ'}${f.dur?' · '+(f.size*8/f.dur/1e6).toFixed(1)+' Мбит/с · '+f.res+' · 30 к/с':''}</span><a class="b" href="${url}" download="${f.name}">Скачать</a>`;
     const b=document.createElement('button');b.textContent='Отправить';b.onclick=()=>share([f]);d.append(b);o.append(d);
+    if(f.dbg){const m=document.createElement('small');m.style.flexBasis='100%';m.textContent=f.dbg;d.append(m)}
   });
   if(files.length>1){const b=document.createElement('button');b.className='g';b.textContent='Отправить все части';b.onclick=()=>share(files);o.append(b)}
   o.scrollIntoView({behavior:'smooth'});
