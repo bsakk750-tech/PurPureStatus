@@ -21,7 +21,7 @@ progress{width:100%;height:10px;margin-top:10px}#st{font-size:13px;color:var(--m
 a.b{display:block;text-align:center;padding:10px;border:1px solid #8696a066;border-radius:10px;color:var(--fg);text-decoration:none}
 small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 </style></head><body>
-<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v9</b></p>
+<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v10</b></p>
 
 <div class="c"><input type="file" id="f" accept="video/*,image/*"></div>
 
@@ -31,7 +31,7 @@ small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
    <label>Начало: <b id="sl">0</b> с</label><input type="range" id="s" min="0" step="0.1" value="0">
    <label>Конец: <b id="el">0</b> с</label><input type="range" id="e" min="0" step="0.1">
    <label>Длина одного фрагмента</label>
-   <select id="pl"><option value="30">30 секунд</option><option value="60">60 секунд</option></select>
+   <select id="pl"><option value="30">30 секунд</option><option value="60">60 секунд (качество ниже)</option></select>
   </div>
   <label>Текст на кадре (необязательно)</label><input id="tx" placeholder="Например: Привет 👋">
  </div>
@@ -157,7 +157,8 @@ async function encodePart(t0,t1,name,A,done,total,mode){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
   const target=new Mp4Muxer.ArrayBufferTarget();
   const mx=new Mp4Muxer.Muxer({target,fastStart:'in-memory',firstTimestampBehavior:'offset',video:{codec:'avc',width:W,height:H},...(A&&{audio:{codec:'aac',numberOfChannels:A.ch,sampleRate:A.sr}})});
-  const cfg={width:W,height:H,bitrate:MBPS*1e6,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}};let ok;
+  const vb=Math.max(1.5e6,Math.min(8e6,Math.round(15e6*8/dur-128e3)));
+  const cfg={width:W,height:H,bitrate:vb,framerate:FPS,latencyMode:'quality',avc:{format:'avc'}};let ok;
   for(const cd of ['avc1.42E028','avc1.4d0028','avc1.640028'])if((await VideoEncoder.isConfigSupported({...cfg,codec:cd})).supported){ok=cd;break}
   if(!ok)throw Error('H.264 не поддерживается этим браузером');
   const S={ch:0,by:0,lum:0,err:''};
@@ -218,7 +219,7 @@ async function encodePart(t0,t1,name,A,done,total,mode){
   if(S.err)throw Error(S.err);
   mx.finalize();
   const F=new File([target.buffer],name,{type:'video/mp4'});
-  F.dbg=`режим=${mode}, кадров=${frames}/${need}, чанков=${S.ch}, байт=${S.by}, яркость=${S.lum}, звук=${A?'да':'нет'}`;
+  F.dur=dur;F.dbg=`режим=${mode}, кадров=${frames}/${need}, чанков=${S.ch}, байт=${S.by}, яркость=${S.lum}, звук=${A?'да':'нет'}`;
   return F;
 }
 
@@ -263,7 +264,7 @@ function show(files){
   const o=$('out');o.hidden=false;o.innerHTML='<b>Готово</b>';
   files.forEach(f=>{
     const d=document.createElement('div');d.className='f';const url=URL.createObjectURL(f);
-    d.innerHTML=`<span>${f.name} · ${f.size<1048576?Math.round(f.size/1024)+' КБ':(f.size/1048576).toFixed(1)+' МБ'}</span><a class="b" href="${url}" download="${f.name}">Скачать</a>`;
+    d.innerHTML=`<span>${f.name} · ${f.size<1048576?Math.round(f.size/1024)+' КБ':(f.size/1048576).toFixed(1)+' МБ'}${f.dur?' · '+(f.size*8/f.dur/1e6).toFixed(1)+' Мбит/с · 1080×1920 · 30 к/с':''}</span><a class="b" href="${url}" download="${f.name}">Скачать</a>`;
     const b=document.createElement('button');b.textContent='Отправить';b.onclick=()=>share([f]);d.append(b);o.append(d);
   });
   if(files.length>1){const b=document.createElement('button');b.className='g';b.textContent='Отправить все части';b.onclick=()=>share(files);o.append(b)}
