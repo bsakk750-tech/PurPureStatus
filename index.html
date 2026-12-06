@@ -64,6 +64,9 @@ async function refresh(t){
   if(!media||busy)return;
   if(isImg)return draw(pc,pv.width,pv.height,media,media.naturalWidth,media.naturalHeight,$('tx').value);
   await seek(t??+$('s').value);
+  try{const t=document.createElement('canvas').getContext('2d');t.canvas.width=t.canvas.height=16;t.drawImage(media,0,0,16,16);
+    const d=t.getImageData(0,0,16,16).data;let m=0;for(let i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);
+    $('st').textContent=media.videoWidth&&m>8?'':'⚠ Браузер не показывает кадры этого видео (возможно, формат HEVC/H.265) или кадр чёрный. Выберите другой момент или файл.'}catch{}
   draw(pc,pv.width,pv.height,media,media.videoWidth,media.videoHeight,$('tx').value);
 }
 $('f').onchange=async e=>{
@@ -170,7 +173,7 @@ $('go').onclick=async()=>{
         const t0=s+i*pl;
         const a=[t0,Math.min(e,t0+pl),`status_${i+1}.mp4`,src,i,np];
         let f;try{f=await encodePart(...a,'play')}catch(x){if(x.message!=='LOW')throw x;$('st').textContent=`Фрагмент ${i+1} из ${np} (надёжный режим, дольше)…`;f=await encodePart(...a,'seek')}
-        if(f.size<50000)throw Error('получился пустой файл');
+        if(f.size<50000)throw Error('получился пустой файл: кадры не декодируются (чёрное видео). Проверьте, видно ли картинку в превью');
         files.push(f);
       }
     }
