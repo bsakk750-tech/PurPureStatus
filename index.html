@@ -21,7 +21,7 @@ progress{width:100%;height:10px;margin-top:10px}#st{font-size:13px;color:var(--m
 a.b{display:block;text-align:center;padding:10px;border:1px solid #8696a066;border-radius:10px;color:var(--fg);text-decoration:none}
 small{white-space:pre-line;color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 </style></head><body>
-<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v13</b></p>
+<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v14</b></p>
 
 <div class="c"><input type="file" id="f" accept="video/*,image/*"></div>
 
@@ -100,11 +100,13 @@ async function probe(f){
 }
 async function extractAudio(f){
   try{
-    const mp=MP4Box.createFile(),sm=[];let tr;
-    mp.onReady=i=>{tr=i.audioTracks[0];if(!tr)return;mp.setExtractionOptions(tr.id,null,{nbSamples:500});mp.start()};
+    const mp=MP4Box.createFile(),sm=[];let tr,jump=null;
+    mp.onReady=i=>{tr=i.audioTracks[0];if(!tr)return;mp.setExtractionOptions(tr.id,null,{nbSamples:500});mp.start();jump=mp.seek(0,true).offset};
     mp.onSamples=(id,u,ss)=>ss.forEach(x=>sm.push({t:x.cts/x.timescale,u:x.duration/x.timescale,d:new Uint8Array(x.data)}));
     let pos=0,g=0;
-    while(g++<3000&&pos<f.size){
+    while(g++<3000){
+      if(jump!=null){pos=jump;jump=null}
+      if(pos>=f.size)break;
       const b=await f.slice(pos,pos+(4<<20)).arrayBuffer();b.fileStart=pos;
       const n=mp.appendBuffer(b);pos=(n==null||n===pos)?pos+b.byteLength:n;
       if(tr&&sm.length>=tr.nb_samples)break;
@@ -257,10 +259,10 @@ $('go').onclick=async()=>{
         $('st').textContent=`Фрагмент ${i+1} из ${np}…${NA}`;
         const t0=s+i*pl;
         const a=[t0,Math.min(e,t0+pl),`status_${i+1}.mp4`,src,i,np];
-        let f,last;
+        let f,last,why='';
         for(const md of ['dec','play','seek']){
-          $('st').textContent=`Фрагмент ${i+1} из ${np}${md==='dec'?'':' (запасной режим: '+md+')'}…${NA}`;
-          try{f=await encodePart(...a,md);break}catch(x){last=x}
+          $('st').textContent=`Фрагмент ${i+1} из ${np}${md==='dec'?'':' (запасной режим: '+md+'; причина: '+why.slice(0,90)+')'}…${NA}`;
+          try{f=await encodePart(...a,md);break}catch(x){last=x;why=x.message==='LOW'?'мало кадров':x.message}
         }
         if(!f)throw last;
         if(f.size<50000)throw Error('пустой файл ('+f.size+' байт). Диагностика: '+f.dbg);
