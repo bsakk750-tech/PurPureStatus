@@ -19,9 +19,9 @@ canvas{width:100%;max-width:240px;display:block;margin:auto;border-radius:10px;b
 progress{width:100%;height:10px;margin-top:10px}#st{font-size:13px;color:var(--mut);text-align:center}
 .f{display:flex;gap:6px;align-items:center;margin:8px 0}.f span{flex:2;font-size:13px}.f>*{flex:1}
 a.b{display:block;text-align:center;padding:10px;border:1px solid #8696a066;border-radius:10px;color:var(--fg);text-decoration:none}
-small{color:var(--mut);display:block;margin-top:8px;line-height:1.4}
+small{white-space:pre-line;color:var(--mut);display:block;margin-top:8px;line-height:1.4}
 </style></head><body>
-<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v12</b></p>
+<h1>MyStatus</h1><p class="s">Видео и фото для WhatsApp Status. Всё считается на вашем устройстве. <b>v13</b></p>
 
 <div class="c"><input type="file" id="f" accept="video/*,image/*"></div>
 
@@ -95,7 +95,7 @@ async function probe(f){
     const mp=MP4Box.createFile();let info,pos=0,g=0;mp.onReady=i=>info=i;
     while(!info&&g++<300&&pos<f.size){const b=await f.slice(pos,pos+(1<<20)).arrayBuffer();b.fileStart=pos;const n=mp.appendBuffer(b);pos=(n==null||n===pos)?pos+b.byteLength:n}
     const t=info.videoTracks[0],d=t.duration/t.timescale;
-    return `Исходник: ${t.video.width}×${t.video.height}, ${(t.nb_samples/d).toFixed(1)} к/с, ${t.codec.split('.')[0]}, ${(f.size*8/d/1e6).toFixed(1)} Мбит/с, ${(f.size/1048576).toFixed(0)} МБ`;
+    return `Исходник: ${t.video.width}×${t.video.height}, ${(t.nb_samples/d).toFixed(1)} к/с, ${t.codec.split('.')[0]}, ${(f.size*8/d/1e6).toFixed(1)} Мбит/с, ${(f.size/1048576).toFixed(0)} МБ`+(Math.min(t.video.width,t.video.height)<1000?'\n⚠ iOS, скорее всего, уже уменьшил видео при выборе из «Фото». Сохраните оригинал в «Файлы» (Фото → Поделиться → Сохранить в Файлы) и выберите его через «Выбрать файл».':'');
   }catch(x){return 'Исходник: не удалось прочитать параметры'}
 }
 async function extractAudio(f){
@@ -179,7 +179,7 @@ async function encodePart(t0,t1,name,A,done,total,mode){
   let frames=0,lastK=-1,lastKey=-999;const need=Math.round(dur*FPS);
   const push=(src,sw,sh,rot,t,k)=>{
     draw(c,W,H,src,sw,sh,text,rot);
-    const key=k-lastKey>=60;if(key)lastKey=k;
+    const key=k-lastKey>=30;if(key)lastKey=k;
     const fr=new VideoFrame(cv,{timestamp:Math.round(k*1e6/FPS),duration:Math.round(1e6/FPS)});
     ve.encode(fr,{keyFrame:key});fr.close();frames++;lastK=k;
     if(frames%30===1){const q=document.createElement('canvas').getContext('2d');q.canvas.width=q.canvas.height=8;q.drawImage(cv,0,0,8,8);const d=q.getImageData(0,0,8,8).data;let m=0;for(let i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);S.lum=Math.max(S.lum,m)}
@@ -224,6 +224,7 @@ async function encodePart(t0,t1,name,A,done,total,mode){
     if(frames<need*.6){try{ve.close()}catch{}throw Error('LOW')}
   }
   await ve.flush();
+  if(S.ch<frames-1)throw Error('кодировщик выдал '+S.ch+' из '+frames+' кадров');
   if(A){
     const a=A.s.filter(x=>x.t>=t0&&x.t<t1),b0=a.length?a[0].t:0;
     a.forEach((x,i)=>{try{mx.addAudioChunkRaw(x.d,'key',Math.round((x.t-b0)*1e6),Math.round(x.u*1e6),i?undefined:{decoderConfig:{codec:'mp4a.40.2',numberOfChannels:A.ch,sampleRate:A.sr,description:A.asc}})}catch(e){S.err=S.err||'mux-audio: '+e.message}});
